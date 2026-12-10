@@ -1,0 +1,24 @@
+[project]
+name = "d1_examples"
+version = "3.0.0"
+requires-python = ">=3.9" # Update to match your target Python version
+dependencies = [
+    "requests",
+    "flask",
+    "flask-headers",
+    "gunicorn",
+    "dataone.common",
+    "python-dateutil",
+]
+
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+include-package-data = true
+zip-safe = false
+
+[tool.setuptools.packages.find]
+# Replicates default find_packages() behavior
+
