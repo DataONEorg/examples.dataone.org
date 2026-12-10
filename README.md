@@ -6,20 +6,25 @@ Refactored from subversion `example_service_calls`
 
 ## Running locally
 
-With the requirements installed, navigate to the source folder and run:
+Using UV, cd to the checked out project, then:
 
-```
-gunicorn d1_examples:app
-```
-
-or to use the `gunicorn.conf` file:
 
 ```
 ./run
 ```
 
+or:
+
+```
+$ export FLASK_APP=d1_examples
+$ export FLASK_ENV=development
+$ uv run flask run
+```
+
 
 ## Deployment
+
+The following information is old and needs to be updated.
 
 The server stack is basically:
 
