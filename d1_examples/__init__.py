@@ -4,6 +4,8 @@
 
 import logging
 import os
+import urllib.parse
+
 from flask import (
     Flask,
     request,
@@ -16,7 +18,6 @@ from flask_headers import headers
 import requests
 import requests.utils
 from d1_common import resource_map
-import urllib.parse
 from d1_examples import solr_json
 
 
@@ -54,28 +55,32 @@ ENVIRONMENTS = {
     },
 }
 
+def get_logger() -> logging.Logger:
+    return logging.getLogger("d1_examples")
+
 
 def initializeEnvironmentFolders():
-    logging.info("Initializing environment state folders")
+    _L = get_logger()
+    _L.info("Initializing environment state folders")
     for envname in list(ENVIRONMENTS.keys()):
-        logging.info("%s environment" % envname)
+        _L.info("%s environment", envname)
         env = ENVIRONMENTS[envname]
         fdest = env["home"]
         if not os.path.exists(fdest):
-            logging.info("Creating home for %s environment", fdest)
+            _L.info("Creating home for %s environment", fdest)
             os.makedirs(fdest)
         fdest = os.path.join(env["home"], CERTIFICATE_FOLDER)
         if not os.path.exists(fdest):
-            logging.info("Creating certificate folder for %s environment", fdest)
+            _L.info("Creating certificate folder for %s environment", fdest)
             os.makedirs(fdest)
             os.chmod(fdest, 0o700)
         fdest = os.path.join(env["home"], CACHE_FOLDER)
         if not os.path.exists(fdest):
-            logging.info("Creating cache folder for %s environment", fdest)
+            _L.info("Creating cache folder for %s environment", fdest)
             os.makedirs(fdest)
 
 
-def create_app(test_config=None):
+def create_app(test_config=None, log_level=logging.DEBUG) -> Flask:
     # create and configure the app
     app = Flask(__name__, instance_relative_config=True, static_url_path="/static")
     # ensure the instance folder exists
@@ -84,7 +89,8 @@ def create_app(test_config=None):
     except OSError:
         pass
 
-    logging.basicConfig(level=logging.DEBUG)
+    logging.basicConfig(log_level)
+    _L = get_logger()
 
     def sendError(req, method, msg, status_code):
         err = "<error"
@@ -113,7 +119,7 @@ def create_app(test_config=None):
 
     @app.route("/version")
     def versionInfo():
-        logging.debug("versionInfo call")
+        _L.debug("versionInfo call")
         return jsonify(APPINFO)
 
     @app.route("/", defaults={"path": "index.html"})
@@ -128,7 +134,7 @@ def create_app(test_config=None):
     @app.route("/ore.html/<path:pid>")
     @headers({"Access-Control-Allow-Origin": "*"})
     def oreProcess(pid):
-        logging.debug("ore.html, pid = " + pid)
+        _L.debug("ore.html, pid = " + pid)
         return render_template("ore.html", pid=pid)
 
     @app.route("/status/__ajaxproxy/<path:target>", methods=["GET", "POST"])
@@ -142,8 +148,9 @@ def create_app(test_config=None):
         if target == "":
             return "<error>/__ajaxproxy/...</error>", 404
         target = requests.utils.unquote(target)
-        logging.debug("Requesting URL = %s", target)
+        _L.debug("Requesting URL = %s", target)
         cert = None
+        r = None
         if request.method == "GET":
             try:
                 r = requests.get(
@@ -159,7 +166,7 @@ def create_app(test_config=None):
             headers = dict(r.headers)
             if r.status_code in [302, 303]:
                 r.status_code = 200
-        elif request.method == "POST":
+        else: #request.method == POST
             data = []
             for k in request.form:
                 data.append((k, (k, request.form[k])))
@@ -178,13 +185,12 @@ def create_app(test_config=None):
 
         def generate():
             for chunk in r.iter_content(CHUNK_SIZE):
-                logging.debug(chunk)
+                _L.debug(chunk)
                 yield chunk
 
         # if 'location' in headers:
         #  headers.pop('location', None)
-        logging.debug(headers)
-
+        _L.debug(headers)
         return Response(generate(), status=r.status_code)
 
     def processResourceMap(ore_text):
@@ -193,7 +199,7 @@ def create_app(test_config=None):
         try:
             oredoc.deserialize(data=ore_text, format="xml")
         except Exception as e:
-            return sendError("/oreparse", "?", str(e))
+            return sendError("/oreparse", "?", str(e), status_code=500)
         results = {"aggregated": [], "science_metadata": [], "science_data": []}
         results["aggregated"] = oredoc.getAggregatedPids()
         results["science_metadata"] = oredoc.getAggregatedScienceMetadataPids()
@@ -211,15 +217,15 @@ def create_app(test_config=None):
           science_metadata: metadata PIDs,
           science_data: data PIDs
         """
-        logging.debug("Method = " + request.method)
-        logging.debug("Values = " + str(saveRequest(request)))
+        _L.debug("Method = " + request.method)
+        _L.debug("Values = " + str(saveRequest(request)))
         if request.method == "GET":
             target = request.values.get("ore", "")
             if target == "":
                 return sendError(
                     "/oreparse/", "GET", "No target resource in request path", 404
                 )
-            logging.debug("Requesting URL = %s", target)
+            _L.debug("Requesting URL = %s", target)
             cert = None
             try:
                 r = requests.get(
@@ -237,7 +243,7 @@ def create_app(test_config=None):
             if r.status_code in [302, 303]:
                 r.status_code = 200
             return processResourceMap(r.content)
-        elif request.method == "POST":
+        else:  #request.method == "POST":
             ore_doc = None
             ore_stream = request.files.get("ore", None)
             if ore_stream is None:

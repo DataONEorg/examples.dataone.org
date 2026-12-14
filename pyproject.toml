@@ -9,6 +9,7 @@ dependencies = [
     "gunicorn",
     "dataone.common",
     "python-dateutil",
+    "flaskwebgui>=1.1.8",
 ]
 
 [build-system]
@@ -22,3 +23,5 @@ zip-safe = false
 [tool.setuptools.packages.find]
 # Replicates default find_packages() behavior
 
+[project.scripts]
+d1ex = "d1_examples.__main__:main"
