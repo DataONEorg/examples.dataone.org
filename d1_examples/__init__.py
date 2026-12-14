@@ -89,7 +89,7 @@ def create_app(test_config=None, log_level=logging.DEBUG) -> Flask:
     except OSError:
         pass
 
-    logging.basicConfig(log_level)
+    logging.basicConfig(level=log_level)
     _L = get_logger()
 
     def sendError(req, method, msg, status_code):
